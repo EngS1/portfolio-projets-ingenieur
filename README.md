@@ -33,6 +33,7 @@ systèmes embarqués · robotique · contrôle-commande · test & validation
 | ⏱️ | [**Régulation temps réel FreeRTOS**](#4-régulation-de-température-temps-réel-sous-freertos) | Application multitâche en C, régulation en boucle fermée | C, FreeRTOS, microcontrôleur |
 | 🏭 | [**Automatisation d'un poste industriel**](#5-automatisation-dun-poste-de-placement) | 6 GRAFCET, modes de marche, sécurités, IHM | Siemens TIA Portal |
 | 🧭 | [**Navigation autonome LIDAR**](#6-navigation-autonome-dun-robot-mobile-turtle-week-gobi) | Filtrage LIDAR, points de passage, évitement d'obstacles | TurtleBot3, LIDAR |
+| 🌈 | [**Imagerie multispectrale**](#7-imagerie-multispectrale-instantanée) | Lecture de données brutes au bit près, démosaïquage 9 bandes, couleur étalonnée, rendu temps réel | Python, NumPy, OpenCV |
 
 ## Compétences
 
@@ -255,13 +256,56 @@ Automatisation du **poste 4 (Placement)** d'une ligne d'assemblage de thermomèt
 
 ---
 
+## 7. Imagerie multispectrale instantanée
+
+**Projet de 3e année · module Développement informatique · ENSISA 2026-2027 · individuel**
+
+<p align="center">
+  <img src="images/imagerie-rendu-couleur.jpeg" alt="Rendu couleur obtenu à partir des 8 bandes de la caméra" width="720">
+  <br><em>Rendu couleur calculé à partir des 8 bandes de la caméra, étalonné sur la mire ColorChecker.</em>
+</p>
+
+### Objectif
+Traiter les images brutes d'une **caméra multispectrale Silios CMS-C1** : au lieu de 3 couleurs (R, V, B), son capteur voit **8 bandes de 430 à 687 nm + 1 bande sans filtre**, grâce à une mosaïque de filtres 3 × 3. Le tout en Python, **sans SDK de la caméra ni bibliothèque spécialisée** : lecture, séparation des bandes, rendu couleur, réduction du bruit et rendu à la cadence de la caméra.
+
+### Ce que j'ai réalisé
+- **Lecture des données brutes au bit près** : fichiers sans en-tête, formats compactés **Mono10p** (4 pixels dans 5 octets) et **Mono12p** (2 pixels dans 3 octets), décompactés par masques et décalages de bits, vectorisés (sans boucle).
+- **Démosaïquage en 9 bandes** : version rapide par `reshape`/`transpose` (dimensions / 3) et **pleine résolution** par interpolation bilinéaire (convolution normalisée, sans bord assombri).
+- **Rendu couleur étalonné** : balance des blancs par bande (percentiles robustes), **matrice 8 → 3 calculée par moindres carrés** sur les 24 carrés de la mire, débruitage de la couleur seule en YCrCb, gamma.
+- **Moyenne temporelle** d'une scène immobile, avec mesure du bruit par différence d'images et estimateur robuste (MAD).
+- **Rendu rapide** d'une vidéo : calibration unique, calculs fusionnés en entiers 16 bits puis `tensordot`.
+- **42 tests automatiques** (unittest), lancés à chaque push par GitHub Actions.
+
+| | |
+|---|---|
+| ![Les 9 bandes](images/imagerie-9-bandes.jpeg) | ![Petite taille et pleine résolution](images/imagerie-pleine-resolution.jpeg) |
+| *Les 9 bandes séparées (8 couleurs + bande sans filtre)* | *Même zone en dimensions / 3 et en pleine résolution* |
+
+### Résultats mesurés
+
+| Mesure | Résultat |
+|---|---|
+| Couleur des carrés de la mire | erreur moyenne **0,056** (échelle 0 à 1) ; carré rouge 0,44 / 0,03 / 0,04 pour 0,43 / 0,04 / 0,05 |
+| Moyenne de 28 images | bruit **2,10 → 0,37**, divisé par 5,6 (loi en √N : 5,3 attendu) |
+| Rendu d'une vidéo | **21 à 26 ms par image** pour une caméra à 25,8 ms (39 images/s), contre 160 à 250 ms en méthode standard : **cadence tenue** sur un processeur de portable, sans GPU |
+
+<p align="center">
+  <img src="images/imagerie-moyenne-temporelle.jpeg" alt="Une image seule et la moyenne de 57 images" width="620">
+  <br><em>Une image seule (à gauche) et la moyenne de 57 images (à droite) : le bruit est fortement réduit.</em>
+</p>
+
+*Code : dépôt privé (il contient les données et l'énoncé de l'école), accès sur demande.*
+
+**Compétences :** Python · NumPy (vectorisation, broadcasting) · OpenCV · traitement d'images · formats de données binaires · moindres carrés · optimisation des performances · tests automatiques · GitHub Actions.
+
+---
+
 ## Autres réalisations
 
 | Projet | Description | Outils |
 |--------|-------------|--------|
 | **[IA embarquée — robot ROMI](https://github.com/EngS1/romi-gesture-control-uno-q)** | Pilotage d'un robot mobile par reconnaissance gestuelle : modèle d'IA exécuté sur Arduino UNO Q (processeur Linux + microcontrôleur sous Zephyr), commande par Bluetooth | Python, C++, Zephyr |
 | **Pilotage distribué sur bus CAN — robot ROMI** | Architecture CAN distribuée, base DBC et messages multiplexés, scripts CAPL, tableau de bord virtuel (signalisation, télémétrie batterie, groupe motopropulseur) | Vector CANoe, CAPL, C++ |
-| **Imagerie multispectrale instantanée** | Outil Python de traitement d'une caméra 9 bandes : lecture de données brutes (Mono8, 10p, 12p), démosaïquage, rendu couleur, moyennage temporel, ~20 ms/image pour une cadence de 25 ms *(dépôt GitLab de l'école)* | Python, Git |
 | **Identification et commande d'un Twin Rotor** | Identification expérimentale d'un système MIMO, analyse des couplages et des perturbations, synthèse d'une commande robuste | MATLAB/Simulink |
 | **[Vision+ — modélisation SysML](https://github.com/EngS1/vision-plus-sysml)** | Modélisation d'une aide à la mobilité pour personnes malvoyantes : exigences, cas d'utilisation, BDD, IBD, séquences | SysML, MBSE |
 | **[MeetingPro](https://github.com/EngS1/Projet_CEREN_SYLLA)** | Application de réservation de salles avec interface graphique, en binôme | Python, tkinter |
